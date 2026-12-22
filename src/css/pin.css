@@ -282,7 +282,7 @@
     display: none;
     flex-direction: column;
     gap: 5px;
-    width: 204px;
+    width: 240px;
     padding: 10px;
     border-radius: 18px;
     background: rgba(10, 18, 36, 0.5);
@@ -340,4 +340,10 @@
 
 .place-pin:is(:hover, :focus-within, .place-pin--active)::before {
     box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.55);
+}
+
+.place-pin-links {
+    display: flex;
+    gap: 14px;
+    white-space: nowrap;
 }

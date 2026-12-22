@@ -7,6 +7,7 @@ import {
     getTopDestinations
 } from './info.js';
 import { webSearchUrl } from './websearch.js';
+import { isSaved, toggleSaved, BOOKMARK_ICON } from './saved.js';
 
 // The tab bar under the title: Overview first, then these. Each bubble opens a web
 // search for "<name> <place><suffix>". Data loads when a tab is first opened.
@@ -235,6 +236,30 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
     let currentPlace = null;
 
     let requestId = 0;
+
+    // Star button beside the close button
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'info-save';
+    star.innerHTML = BOOKMARK_ICON;
+    panel.appendChild(star);
+
+    function markStar(on) {
+        const label = on ? 'Remove from saved places' : 'Save this place';
+
+        star.title = label;
+        star.setAttribute('aria-label', label);
+        star.classList.toggle('is-saved', on);
+    }
+
+    star.addEventListener('click', () => {
+        markStar(toggleSaved(currentPlace));
+
+        // Restart the pop animation on every click
+        star.classList.remove('is-popping');
+        void star.offsetWidth;
+        star.classList.add('is-popping');
+    });
 
     function hide() {
         requestId++;
@@ -526,6 +551,7 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
         skeleton.hidden = false;
 
         startExplore(place);
+        markStar(isSaved(place));
 
         weather.hidden = isCountry;
         weather.classList.add('is-loading');

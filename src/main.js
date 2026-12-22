@@ -18,6 +18,7 @@ import { createInfoPanel } from './js/panel.js';
 import { prefetchPlaceInfo } from './js/info.js';
 import { LocateControl } from './js/locate.js';
 import { RandomControl } from './js/random.js';
+import { SavedControl, savedPlaces } from './js/saved.js';
 
 const app = document.querySelector('#app');
 
@@ -476,6 +477,20 @@ map.addControl(new LocateControl(locateMe), 'top-right');
 // Random city button (under the locate button)
 map.addControl(
   new RandomControl(async () => selectPlace(await randomCity())),
+  'top-right'
+);
+
+// Saved places open in the same list as search results
+map.addControl(
+  new SavedControl(() => {
+    const places = savedPlaces();
+
+    clearTimeout(debounceTimer);
+    activeController?.abort();
+
+    if (places.length) displayResults(places);
+    else searchResults.textContent = 'No saved places yet. Open a place and tap ☆.';
+  }),
   'top-right'
 );
 

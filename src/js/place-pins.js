@@ -174,14 +174,27 @@ export function createPlacePins(map, { getPadding, loadLibrary } = {}) {
                 card.append(note);
             }
 
+            const links = document.createElement('div');
+            links.className = 'place-pin-links';
+            card.append(links);
+
             if (item.href) {
                 const link = document.createElement('a');
                 link.href = item.href;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 link.textContent = 'Search the web';
-                card.append(link);
+                links.append(link);
             }
+
+            // Opens Google Maps with this spot as the destination (no API key needed)
+            const [lng, lat] = item.coordinates;
+            const route = document.createElement('a');
+            route.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+            route.target = '_blank';
+            route.rel = 'noopener noreferrer';
+            route.textContent = 'Directions';
+            links.append(route);
 
             element.append(label, card);
 
