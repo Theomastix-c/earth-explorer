@@ -1,0 +1,491 @@
+import './css/style.css';
+import './css/globe.css';
+import './css/components.css';
+import './css/pin.css';
+import './css/panel.css';
+
+import {
+  initGlobe,
+  changeMapStyle
+} from './js/globe.js';
+
+import { searchPlaces, randomCity } from './js/search.js';
+import { reverseLookup } from './js/reverse.js';
+import { createPinController } from './js/pin.js';
+import { createCountryOutline } from './js/outline.js';
+import { createPlacePins } from './js/place-pins.js';
+import { createInfoPanel } from './js/panel.js';
+import { prefetchPlaceInfo } from './js/info.js';
+import { LocateControl } from './js/locate.js';
+import { RandomControl } from './js/random.js';
+
+const app = document.querySelector('#app');
+
+app.innerHTML = `
+    <main class="app">
+        <header class="header">
+            <h1>Earth Explorer</h1>
+
+            <div class="map-style-selector">
+                <button class="style-btn active" data-style="base">
+                    Base
+                </button>
+
+                <button class="style-btn" data-style="landscape">
+                    Landscape
+                </button>
+
+                <button class="style-btn" data-style="hybrid">
+                    Satellite
+                </button>
+            </div>
+
+            <div class="search-container">
+                <form id="search-form">
+                    <input
+                        type="text"
+                        id="location-search"
+                        placeholder="Search a city or town..."
+                        autocomplete="off"
+                    />
+
+                    <button type="submit" id="search-button">
+                        Search
+                    </button>
+                </form>
+
+                <div id="search-results"></div>
+            </div>
+        </header>
+
+        <section class="globe-container">
+            <div id="globe"></div>
+        </section>
+    </main>
+`;
+
+const map = initGlobe();
+const pin = createPinController(map);
+
+// A searched country is marked by its outline instead of a pin
+const outline = createCountryOutline(map, {
+  onBounds: ({ west, south, east, north }) => {
+    // Clear earlier padding first, otherwise it is added twice and the view drifts
+    map.setPadding(NO_PADDING);
+    map.fitBounds(
+      [[west, south], [east, north]],
+      { padding: panelPadding(60), maxZoom: 6, essential: true }
+    );
+  }
+});
+
+// Search results open the big info panel; closing it also removes the pin
+// Pins for the places in the open tab (attractions, restaurants, hotels, destinations).
+// The camera keeps them clear of the info panel.
+const placePins = createPlacePins(map, {
+  getPadding: () => {
+    // Clear earlier padding first, otherwise the panel's width is counted twice
+    map.setPadding(NO_PADDING);
+    // Wider margin on big screens, so the pins and their labels have room
+    return panelPadding(window.innerWidth > 720 ? 130 : 40);
+  }
+});
+
+const panel = createInfoPanel({
+  onClose: () => {
+    pin.clearPin();
+    outline.clear();
+    resetPadding();
+  },
+  onPins: payload => (payload ? placePins.show(payload) : placePins.clear()),
+  onPinHighlight: index => placePins.highlight(index)
+});
+
+// Handle map style selection
+const styleButtons = document.querySelectorAll('.style-btn');
+
+styleButtons.forEach(button => {
+  button.addEventListener('click', () => {
+
+    const selectedStyle = button.dataset.style;
+
+    changeMapStyle(map, selectedStyle);
+
+    // Update active button
+    styleButtons.forEach(btn => {
+      btn.classList.remove('active');
+    });
+
+    button.classList.add('active');
+  });
+});
+
+
+// Handle search functionality
+const searchForm = document.querySelector('#search-form');
+const searchInput = document.querySelector('#location-search');
+const searchResults = document.querySelector('#search-results');
+
+let debounceTimer;
+let activeController;
+let reverseController;
+
+// The info panel covers the left side (or the bottom on phones). Padding moves
+// the globe's centre into the visible area so the place isn't hidden behind it.
+const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
+let paddingApplied = false;
+
+function panelPadding(margin = 0) {
+  paddingApplied = true;
+
+  if (window.innerWidth > 720) {
+    // Same sizing as --panel-width in panel.css, plus its left offset
+    const panelWidth = Math.min(Math.max(window.innerWidth * 0.3, 380), 480) + 24;
+
+    return { top: margin, bottom: margin, right: margin, left: margin + panelWidth };
+  }
+
+  // Phones: the panel is a bottom sheet
+  return {
+    top: margin + 60,
+    bottom: margin + Math.round(window.innerHeight * 0.45),
+    left: margin,
+    right: margin
+  };
+}
+
+// Put the globe back in the middle once the panel is closed
+function resetPadding() {
+  if (!paddingApplied) return;
+
+  paddingApplied = false;
+  map.easeTo({ padding: NO_PADDING, duration: 400 });
+}
+
+// Countries: fit the whole country on screen when its bounds are sensible,
+// otherwise (e.g. France with overseas territories, USA, Russia) zoom to its centre.
+function flyToPlace(place) {
+  const [longitude, latitude] = place.coordinates;
+
+  if (place.kind === 'country') {
+    const [west, south, east, north] = place.bbox || [];
+    const hasBounds = [west, south, east, north].every(Number.isFinite);
+
+    if (hasBounds && east - west < 60 && north - south < 40) {
+      map.fitBounds(
+        [[west, south], [east, north]],
+        { padding: panelPadding(60), maxZoom: 6, essential: true }
+      );
+    } else {
+      map.flyTo({
+        center: [longitude, latitude],
+        zoom: 3,
+        padding: panelPadding(),
+        speed: 1.2,
+        essential: true
+      });
+    }
+
+    return;
+  }
+
+  map.flyTo({
+    center: [longitude, latitude],
+    zoom: 8,
+    padding: panelPadding(),
+    speed: 1.2,
+    essential: true
+  });
+}
+
+// Used by search results and the random-city button: fly there, drop the pin,
+// open the info panel
+function selectPlace(place) {
+  const [longitude, latitude] = place.coordinates;
+
+  // A new selection cancels any lookup still running from a map click
+  reverseController?.abort();
+
+  // Countries move the camera once their shape has loaded (see onBounds)
+  if (place.kind !== 'country') flyToPlace(place);
+
+  if (place.kind === 'country') {
+    // A country is marked by its outline, or by a tiny pin if it is very small
+    pin.clearPin();
+
+    outline.show(place).then(result => {
+      // Small countries look after their own pin (see outline.js). Only a country
+      // with no shape at all (rare) gets a very small amber pin here.
+      if (result !== 'missing') return;
+
+      flyToPlace(place);
+
+      pin.setPin({
+        lngLat: [longitude, latitude],
+        title: place.name,
+        subtitle: place.description,
+        kind: 'country',
+        size: 'tiny',
+        showCard: false
+      });
+    });
+  } else {
+    // Blue pin for cities (the big panel replaces the small card)
+    outline.clear();
+
+    pin.setPin({
+      lngLat: [longitude, latitude],
+      title: place.name,
+      subtitle: place.description,
+      kind: place.kind,
+      showCard: false
+    });
+  }
+
+  panel.show(place);
+
+  searchInput.value = place.name;
+  searchResults.replaceChildren();
+}
+
+function displayResults(places) {
+  searchResults.replaceChildren();
+
+  if (places.length === 0) {
+    searchResults.textContent = 'No cities or towns found.';
+    return;
+  }
+
+  places.forEach(place => {
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.className = 'search-result';
+
+    const row = document.createElement('div');
+    row.className = 'search-result-row';
+
+    const title = document.createElement('strong');
+    title.textContent = place.name;
+
+    const badge = document.createElement('span');
+    badge.className = `search-badge search-badge--${place.kind}`;
+    badge.textContent = place.kind === 'country' ? 'Country' : 'City';
+
+    row.append(title, badge);
+    button.append(row);
+
+    // Warm up the info panel's data before the click
+    button.addEventListener('pointerenter', () => prefetchPlaceInfo(place));
+    button.addEventListener('focus', () => prefetchPlaceInfo(place));
+
+    if (place.description) {
+      const description = document.createElement('small');
+      description.textContent = place.description;
+      button.append(description);
+    }
+
+    button.addEventListener('click', () => selectPlace(place));
+
+    searchResults.appendChild(button);
+  });
+}
+
+async function performSearch() {
+  const query = searchInput.value.trim();
+
+  if (query.length < 2) {
+    searchResults.replaceChildren();
+    return;
+  }
+
+  // Cancel the previous request if it is still running
+  if (activeController) {
+    activeController.abort();
+  }
+
+  activeController = new AbortController();
+
+  searchResults.textContent = 'Searching...';
+
+  try {
+    const places = await searchPlaces(
+      query,
+      activeController.signal
+    );
+
+    // Don't display results for an outdated query
+    if (searchInput.value.trim() !== query) return;
+
+    displayResults(places);
+
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+
+    console.error('Location search error:', error);
+    searchResults.textContent = 'Search failed. Please try again.';
+  }
+}
+
+// Autocomplete while typing
+searchInput.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+
+  if (activeController) {
+    activeController.abort();
+  }
+
+  if (searchInput.value.trim().length < 2) {
+    searchResults.replaceChildren();
+    return;
+  }
+
+  debounceTimer = setTimeout(performSearch, 350);
+});
+
+// Search immediately when Enter or Search button is pressed
+searchForm.addEventListener('submit', event => {
+  event.preventDefault();
+
+  clearTimeout(debounceTimer);
+  performSearch();
+});
+
+
+// ---- Pinning a spot: the pin stays exactly where you click ----
+// The zoom level decides how detailed the name on the small card is:
+//
+//  below COUNTRY_ZOOM            -> country
+//  COUNTRY_ZOOM to CITY_ZOOM     -> region (state / province)
+//  CITY_ZOOM to DISTRICT_ZOOM    -> city / town
+//  DISTRICT_ZOOM and above       -> district / neighbourhood (falls back to city)
+//
+// Set two zooms equal to skip the level between them.
+
+const COUNTRY_ZOOM = 4;
+const CITY_ZOOM = 6;
+const DISTRICT_ZOOM = 10;
+
+function detailLevel(zoom) {
+  if (zoom < COUNTRY_ZOOM) return 'country';
+  if (zoom < CITY_ZOOM) return 'region';
+  if (zoom < DISTRICT_ZOOM) return 'city';
+  return 'district';
+}
+
+async function pinLocation(lng, lat, zoom = map.getZoom()) {
+  // A pinpoint replaces any open search-result panel
+  panel.hide();
+  outline.clear();
+  resetPadding();
+
+  reverseController?.abort();
+  reverseController = new AbortController();
+  const { signal } = reverseController;
+
+  pin.setPin({
+    lngLat: [lng, lat],
+    title: 'Locating…',
+    loading: true
+  });
+
+  try {
+    const place = await reverseLookup(lng, lat, signal, {
+      level: detailLevel(zoom)
+    });
+
+    if (signal.aborted) return;
+
+    pin.setPin({
+      lngLat: [lng, lat],
+      title: place ? place.name : 'No named place here',
+      subtitle: place ? place.description : 'Open water or a remote area',
+      kind: place?.kind || 'city'
+    });
+
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+
+    console.error('Reverse lookup error:', error);
+
+    pin.setPin({
+      lngLat: [lng, lat],
+      title: 'Couldn’t look up this spot',
+      subtitle: 'Please try again.'
+    });
+  }
+}
+
+// Click anywhere on the globe to pin it and find the city/town there.
+// MapLibre doesn't fire "click" after a drag, so rotating the globe is safe.
+map.on('click', event => {
+  const { lng, lat } = event.lngLat.wrap();
+
+  searchResults.replaceChildren();
+  pinLocation(lng, lat);
+});
+
+
+// "My location" button
+function locateMe() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) {
+      pin.showMessage({
+        title: 'Location not supported',
+        subtitle: 'This browser can’t share your location.'
+      });
+      resolve();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const { longitude, latitude } = position.coords;
+
+        map.flyTo({
+          center: [longitude, latitude],
+          zoom: 10,
+          padding: NO_PADDING,
+          speed: 1.2,
+          essential: true
+        });
+
+        searchResults.replaceChildren();
+        pinLocation(longitude, latitude, 10);
+        resolve();
+      },
+      error => {
+        const messages = {
+          1: ['Location access denied', 'Allow location access for this site in your browser settings.'],
+          2: ['Location unavailable', 'Your device couldn’t work out where you are.'],
+          3: ['Location timed out', 'Please try again.']
+        };
+
+        const [title, subtitle] = messages[error.code] || messages[2];
+
+        pin.showMessage({ title, subtitle });
+        resolve();
+      },
+      { timeout: 10000, maximumAge: 60000 }
+    );
+  });
+}
+
+map.addControl(new LocateControl(locateMe), 'top-right');
+
+// Random city button (under the locate button)
+map.addControl(
+  new RandomControl(async () => selectPlace(await randomCity())),
+  'top-right'
+);
+
+// Esc clears the pin
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    reverseController?.abort();
+    panel.hide();
+    pin.clearPin();
+    outline.clear();
+    resetPadding();
+  }
+});

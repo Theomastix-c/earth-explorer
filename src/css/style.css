@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+
+:root {
+    --glass: rgba(10, 18, 36, 0.32);
+    --glass-strong: rgba(10, 18, 36, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --text: #f4f7fb;
+    --text-dim: rgba(244, 247, 251, 0.68);
+    --accent: #5eb8ff;
+    --accent-soft: rgba(94, 184, 255, 0.22);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: #080d18;
+    color: var(--text);
+}
+
+.app {
+    height: 100vh;
+    position: relative;
+}
+
+/* The header is now a transparent overlay. It never blocks the globe:
+   only the controls inside it receive clicks and drags. */
+.header {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 100;
+    pointer-events: none;
+}
+
+.header>* {
+    pointer-events: auto;
+}
+
+.header h1 {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    padding: 9px 16px;
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 720px) {
+    .header h1 {
+        top: 12px;
+        left: 12px;
+        font-size: 13px;
+        padding: 7px 12px;
+    }
+}

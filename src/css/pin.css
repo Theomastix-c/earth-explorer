@@ -1,0 +1,343 @@
+/* ---------- Pin marker ---------- */
+/* Don't set `transform` here: MapLibre positions the marker with it. */
+
+:root {
+    --country: #ffb347;
+}
+
+.pin {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 0 rgba(94, 184, 255, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+    animation: pin-pulse 2s ease-out infinite;
+    pointer-events: none;
+}
+
+@keyframes pin-pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(94, 184, 255, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    80%,
+    100% {
+        box-shadow: 0 0 0 16px rgba(94, 184, 255, 0), 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+}
+
+/* Country variant (amber) */
+
+.pin--country {
+    background: var(--country);
+    animation-name: pin-pulse-country;
+}
+
+@keyframes pin-pulse-country {
+    0% {
+        box-shadow: 0 0 0 0 rgba(255, 179, 71, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    80%,
+    100% {
+        box-shadow: 0 0 0 16px rgba(255, 179, 71, 0), 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+}
+
+/* ---------- Pinpoint card: small, transparent, bottom-left ---------- */
+
+.pin-card {
+    position: fixed;
+    left: 20px;
+    bottom: 28px;
+    /* Below the header (z-index 100) so the search dropdown stays on top */
+    z-index: 90;
+    width: min(250px, calc(100% - 40px));
+    padding: 10px 34px 10px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    background: rgba(10, 18, 36, 0.3);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    animation: pin-card-in 0.2s ease;
+}
+
+.pin-card[hidden] {
+    display: none;
+}
+
+@keyframes pin-card-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.pin-card-label {
+    margin-bottom: 2px;
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.pin-card[data-kind="country"] .pin-card-label {
+    color: var(--country);
+}
+
+.pin-card-title {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.pin-card-subtitle {
+    margin-top: 1px;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.pin-card-coords {
+    margin-top: 6px;
+    color: rgba(244, 247, 251, 0.5);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pin-card.is-loading .pin-card-title {
+    color: var(--text-dim);
+    animation: pin-loading 1.2s ease-in-out infinite;
+}
+
+@keyframes pin-loading {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.pin-card-close {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.pin-card-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.pin-card-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Sit above the style switcher on phones */
+@media (max-width: 720px) {
+    .pin-card {
+        left: 12px;
+        bottom: 88px;
+    }
+}
+
+/* ---------- Tiny pin: very small countries (an outline would just be a blob) ---------- */
+
+.pin--tiny {
+    width: 10px;
+    height: 10px;
+    border-width: 2px;
+}
+
+.pin--country.pin--tiny {
+    animation-name: pin-pulse-tiny;
+}
+
+@keyframes pin-pulse-tiny {
+    0% {
+        box-shadow: 0 0 0 0 rgba(255, 179, 71, 0.55), 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    80%,
+    100% {
+        box-shadow: 0 0 0 9px rgba(255, 179, 71, 0), 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+}
+
+/* A small country's pin fades out as its outline fades in (see outline.js) */
+
+.pin {
+    transition: opacity 0.3s ease;
+}
+
+.pin--faded {
+    opacity: 0;
+}
+
+/* ---------- Pins for the open tab: attractions, restaurants, hotels, destinations ---------- */
+/* Don't set `transform` here either: MapLibre positions the marker with it. */
+
+/* Teardrop markers, so they never look like the round, pulsing city pin */
+.place-pin {
+    --pin-color: #7c3aed;
+    width: 26px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* The drop: a square with three round corners, turned to point downwards */
+.place-pin::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    border: 2px solid #ffffff;
+    border-radius: 50% 50% 0 50%;
+    background: var(--pin-color);
+    box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.45);
+    transform: rotate(45deg);
+}
+
+.place-pin::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffffff;
+}
+
+.place-pin--attractions {
+    --pin-color: #7c3aed;
+}
+
+.place-pin--restaurants {
+    --pin-color: #e8491d;
+}
+
+.place-pin--hotels {
+    --pin-color: #d61f7a;
+}
+
+.place-pin--destinations {
+    --pin-color: #c2185b;
+}
+
+
+/* ---------- Name above each pin, and the card on hover ---------- */
+/* Same glass as the search bar and title */
+
+.place-pin-label,
+.place-pin-card {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--text);
+    font-family: inherit;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.place-pin-label {
+    max-width: 130px;
+    overflow: hidden;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.place-pin-card {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    width: 204px;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(10, 18, 36, 0.5);
+    font-size: 13px;
+    text-align: left;
+    cursor: default;
+}
+
+.place-pin-card img {
+    width: 100%;
+    height: 112px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+.place-pin-card span {
+    font-size: 12px;
+}
+
+.place-pin-card a {
+    align-self: flex-start;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.place-pin-card a::after {
+    content: ' ↗';
+}
+
+.place-pin-card small {
+    font-size: 10px;
+    opacity: 0.75;
+}
+
+.place-pin--below .place-pin-card {
+    top: 100%;
+    bottom: auto;
+}
+
+.place-pin:is(:hover, :focus-within, .place-pin--active) .place-pin-card {
+    display: flex;
+}
+
+.place-pin:is(:hover, :focus-within, .place-pin--active) .place-pin-label {
+    display: none;
+}
+
+.place-pin:hover,
+.place-pin:focus-within,
+.place-pin--active {
+    z-index: 3;
+}
+
+.place-pin:is(:hover, :focus-within, .place-pin--active)::before {
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.55);
+}
