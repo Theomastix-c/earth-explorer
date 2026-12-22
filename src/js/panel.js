@@ -8,6 +8,7 @@ import {
 } from './info.js';
 import { webSearchUrl } from './websearch.js';
 import { isSaved, toggleSaved, BOOKMARK_ICON } from './saved.js';
+import { sharePlace } from './share.js';
 
 // The tab bar under the title: Overview first, then these. Each bubble opens a web
 // search for "<name> <place><suffix>". Data loads when a tab is first opened.
@@ -259,6 +260,33 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
         star.classList.remove('is-popping');
         void star.offsetWidth;
         star.classList.add('is-popping');
+    });
+
+    // Share button, with a short confirmation message
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'info-save info-share';
+    share.title = 'Share this place';
+    share.setAttribute('aria-label', 'Share this place');
+    share.innerHTML = `
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"></path>
+        </svg>`;
+
+    const toast = document.createElement('p');
+    toast.className = 'info-toast';
+    toast.setAttribute('role', 'status');
+    panel.append(share, toast);
+
+    let toastTimer;
+
+    share.addEventListener('click', async () => {
+        const message = await sharePlace(currentPlace);
+
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toastTimer = setTimeout(() => { toast.textContent = ''; }, 2000);
     });
 
     function hide() {

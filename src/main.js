@@ -19,6 +19,7 @@ import { prefetchPlaceInfo } from './js/info.js';
 import { LocateControl } from './js/locate.js';
 import { RandomControl } from './js/random.js';
 import { SavedControl, savedPlaces } from './js/saved.js';
+import { placeFromHash } from './js/share.js';
 
 const app = document.querySelector('#app');
 
@@ -493,6 +494,16 @@ map.addControl(
   }),
   'top-right'
 );
+
+// Open the place in a shared link, on first load or when the link changes
+async function openSharedPlace() {
+  const place = await placeFromHash(window.location.hash);
+
+  if (place) selectPlace(place);
+}
+
+map.once('load', openSharedPlace);
+window.addEventListener('hashchange', openSharedPlace);
 
 // Esc clears the pin
 document.addEventListener('keydown', event => {

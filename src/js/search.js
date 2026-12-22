@@ -135,6 +135,34 @@ export async function topCitiesOfCountry(countryCode, count = 8) {
         .map(city => ({ name: city.name, note: 'City' }));
 }
 
+// ---------- City from a short share link ----------
+
+// Many cities share a name (Paris, Springfield), so the position picks the right one
+export async function findSharedCity(name, lng, lat) {
+    const cities = await loadCities();
+    const wanted = normalize(name);
+
+    let best = null;
+    let bestKm = 5;
+
+    for (const city of cities) {
+        if (city.nameKey !== wanted) continue;
+
+        const km = distanceKm(lng, lat, ...city.coordinates);
+
+        if (km < bestKm) {
+            best = city;
+            bestKm = km;
+        }
+    }
+
+    if (!best) return null;
+
+    const { description, coordinates, population, countryCode } = best;
+
+    return { name: best.name, description, coordinates, population, countryCode, type: 'City', kind: 'city' };
+}
+
 // ---------- Snap a point to the nearest city ----------
 
 function distanceKm(lng1, lat1, lng2, lat2) {
