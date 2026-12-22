@@ -71,3 +71,24 @@ body {
         padding: 7px 12px;
     }
 }
+
+/* The title is a button that fills the whole pill */
+#home-button {
+    all: unset;
+    display: block;
+    margin: -9px -16px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+#home-button:focus-visible {
+    outline: 2px solid var(--accent);
+}
+
+@media (max-width: 720px) {
+    #home-button {
+        margin: -7px -12px;
+        padding: 7px 12px;
+    }
+}

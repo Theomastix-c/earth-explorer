@@ -26,7 +26,7 @@ const app = document.querySelector('#app');
 app.innerHTML = `
     <main class="app">
         <header class="header">
-            <h1>Earth Explorer</h1>
+            <h1><button type="button" id="home-button" title="Back to the start">Earth Explorer</button></h1>
 
             <div class="map-style-selector">
                 <button class="style-btn active" data-style="base">
@@ -47,7 +47,7 @@ app.innerHTML = `
                     <input
                         type="text"
                         id="location-search"
-                        placeholder="Search a city or town..."
+                        placeholder="Search a city or country..."
                         autocomplete="off"
                     />
 
@@ -254,7 +254,7 @@ function displayResults(places) {
   searchResults.replaceChildren();
 
   if (places.length === 0) {
-    searchResults.textContent = 'No cities or towns found.';
+    searchResults.textContent = 'No cities or countries found.';
     return;
   }
 
@@ -504,6 +504,36 @@ async function openSharedPlace() {
 
 map.once('load', openSharedPlace);
 window.addEventListener('hashchange', openSharedPlace);
+
+// The title takes everything back to how the site first opens
+document.querySelector('#home-button').addEventListener('click', () => {
+  clearTimeout(debounceTimer);
+  activeController?.abort();
+  reverseController?.abort();
+
+  panel.hide();
+  pin.clearPin();
+  outline.clear();
+  searchInput.value = '';
+  searchResults.replaceChildren();
+
+  // Back to the Base style
+  const baseButton = document.querySelector('[data-style="base"]');
+  if (!baseButton.classList.contains('active')) baseButton.click();
+
+  // Drop a shared link from the address, so a refresh doesn't reopen it
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+
+  paddingApplied = false;
+  map.flyTo({
+    center: [0, 20],
+    zoom: 1.5,
+    bearing: 0,
+    pitch: 0,
+    padding: NO_PADDING,
+    essential: true
+  });
+});
 
 // Esc clears the pin
 document.addEventListener('keydown', event => {
