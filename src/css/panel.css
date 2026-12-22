@@ -644,3 +644,91 @@ a.info-chip:focus-visible {
 .info-toast:empty {
     display: none;
 }
+
+/* ---------- Phone layout (keep at the end so it overrides the rules above) ---------- */
+
+@media (max-width: 720px) {
+
+    /* Leave a free column on the right for the map buttons */
+    .search-container {
+        left: 12px;
+        width: calc(100% - 68px);
+        transform: none;
+    }
+
+    #search-form {
+        padding: 3px 3px 3px 12px;
+    }
+
+    /* 16px stops iPhones zooming in when the box is tapped */
+    #location-search {
+        padding: 6px 0;
+        font-size: 16px;
+    }
+
+    #search-button {
+        padding: 7px 12px;
+        font-size: 12px;
+    }
+
+    /* Short card: the map keeps most of the screen, the rest scrolls */
+    .info-panel {
+        bottom: 80px;
+        max-height: 40vh;
+        max-height: 40dvh;
+        border-radius: 18px;
+    }
+
+    .info-panel .info-photo,
+    .info-panel[data-kind="country"] .info-photo {
+        height: 52px;
+    }
+
+    .info-panel .info-close,
+    .info-panel .info-save {
+        top: 10px;
+    }
+
+    .info-badge {
+        display: none;
+    }
+
+    .info-head {
+        padding: 6px 14px 0;
+    }
+
+    .info-heading {
+        margin-top: 0;
+    }
+
+    .info-title {
+        font-size: 18px;
+    }
+
+    .info-subtitle {
+        margin-top: 0;
+        font-size: 12px;
+    }
+
+    .info-tabs {
+        margin: 6px 10px 0;
+        padding: 3px;
+    }
+
+    .info-tab {
+        padding: 5px 2px;
+        font-size: 11.5px;
+    }
+
+    .info-content {
+        padding: 10px 12px 12px;
+    }
+
+    .info-weather {
+        padding: 8px 12px;
+    }
+
+    .info-weather-temp {
+        font-size: 22px;
+    }
+}

@@ -149,8 +149,8 @@ function panelPadding(margin = 0) {
 
   // Phones: the panel is a bottom sheet
   return {
-    top: margin + 60,
-    bottom: margin + Math.round(window.innerHeight * 0.45),
+    top: margin + 90,
+    bottom: margin + Math.round(window.innerHeight * 0.4),
     left: margin,
     right: margin
   };
