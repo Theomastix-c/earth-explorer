@@ -398,6 +398,18 @@ async function pinLocation(lng, lat, zoom = map.getZoom()) {
 
     if (signal.aborted) return;
 
+    // Zoomed out to countries: open the full country panel instead of the small card
+    if (place?.kind === 'country') {
+      // The search result carries the country code and centre the panel uses
+      const results = await searchPlaces(place.name, signal).catch(() => []);
+      if (signal.aborted) return;
+
+      const match = results.find(item => item.kind === 'country' && item.name === place.name);
+
+      selectPlace(match || { ...place, description: '', coordinates: [lng, lat] });
+      return;
+    }
+
     pin.setPin({
       lngLat: [lng, lat],
       title: place ? place.name : 'No named place here',
