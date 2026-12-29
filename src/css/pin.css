@@ -347,3 +347,103 @@
     gap: 14px;
     white-space: nowrap;
 }
+
+/* ---------- Explorer balloon ---------- */
+.maplibregl-ctrl-group.balloon-ctrl button {
+    width: 29px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    touch-action: none;
+}
+
+.maplibregl-ctrl-group.balloon-ctrl button svg {
+    width: 22px;
+    height: 29px;
+}
+
+.maplibregl-ctrl-group.balloon-ctrl button.is-armed {
+    background: rgba(94, 184, 255, 0.45);
+}
+
+/* The basket sits on the pointer */
+.balloon-ghost {
+    position: fixed;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35));
+}
+
+.balloon-ghost span {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.balloon-ghost span:empty {
+    display: none;
+}
+
+/* Landing spots: white dot for a city, amber star badge for a capital */
+.spot {
+    width: 16px;
+    height: 16px;
+    border: 4px solid var(--accent);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+/* White glow on the marker the balloon will land on */
+.spot--hot {
+    box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.75), 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Capital: a small amber badge with a white star, matching country outlines */
+.pin.pin--capital,
+.capital-pin,
+.spot.spot--capital {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #4f00c6;
+    animation: none;
+}
+
+.pin.pin--capital,
+.capital-pin {
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+}
+
+.capital-pin {
+    cursor: pointer;
+}
+
+.capital-pin:hover,
+.capital-pin:focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.7);
+}
+
+.pin--capital::before,
+.capital-pin::before,
+.spot--capital::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    background: #fff;
+    clip-path: polygon(50% 0, 63% 33%, 98% 35%, 71% 57%, 80% 92%, 50% 72%, 20% 92%, 29% 57%, 2% 35%, 37% 33%);
+}

@@ -732,3 +732,21 @@ a.info-chip:focus-visible {
         font-size: 22px;
     }
 }
+
+.info-panel[data-kind="country"] .info-photo.is-tall-flag img {
+    object-fit: contain;
+}
+
+/* Clickable capital in Key facts */
+.info-capital {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.info-capital:hover {
+    text-decoration: underline;
+}

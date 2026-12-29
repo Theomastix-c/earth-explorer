@@ -9,7 +9,7 @@ import {
   changeMapStyle
 } from './js/globe.js';
 
-import { searchPlaces, randomCity } from './js/search.js';
+import { searchPlaces, randomCity, citiesInView } from './js/search.js';
 import { reverseLookup } from './js/reverse.js';
 import { createPinController } from './js/pin.js';
 import { createCountryOutline } from './js/outline.js';
@@ -18,6 +18,8 @@ import { createInfoPanel } from './js/panel.js';
 import { prefetchPlaceInfo } from './js/info.js';
 import { LocateControl } from './js/locate.js';
 import { RandomControl } from './js/random.js';
+import { createExplorer } from './js/explorer.js';
+import { createCapitalPin } from './js/capital.js';
 import { SavedControl, savedPlaces } from './js/saved.js';
 import { placeFromHash } from './js/share.js';
 
@@ -94,6 +96,7 @@ const placePins = createPlacePins(map, {
 });
 
 const panel = createInfoPanel({
+  capital: createCapitalPin(map, { onOpen: city => selectPlace(city) }),
   onClose: () => {
     pin.clearPin();
     outline.clear();
@@ -166,7 +169,7 @@ function resetPadding() {
 
 // Countries: fit the whole country on screen when its bounds are sensible,
 // otherwise (e.g. France with overseas territories, USA, Russia) zoom to its centre.
-function flyToPlace(place) {
+function flyToPlace(place, cityZoom = 8) {
   const [longitude, latitude] = place.coordinates;
 
   if (place.kind === 'country') {
@@ -193,7 +196,7 @@ function flyToPlace(place) {
 
   map.flyTo({
     center: [longitude, latitude],
-    zoom: 8,
+    zoom: cityZoom,
     padding: panelPadding(),
     speed: 1.2,
     essential: true
@@ -202,14 +205,14 @@ function flyToPlace(place) {
 
 // Used by search results and the random-city button: fly there, drop the pin,
 // open the info panel
-function selectPlace(place) {
+function selectPlace(place, { cityZoom } = {}) {
   const [longitude, latitude] = place.coordinates;
 
   // A new selection cancels any lookup still running from a map click
   reverseController?.abort();
 
   // Countries move the camera once their shape has loaded (see onBounds)
-  if (place.kind !== 'country') flyToPlace(place);
+  if (place.kind !== 'country') flyToPlace(place, cityZoom);
 
   if (place.kind === 'country') {
     // A country is marked by its outline, or by a tiny pin if it is very small
@@ -242,12 +245,28 @@ function selectPlace(place) {
       kind: place.kind,
       showCard: false
     });
+
+    markCapital(place);
   }
 
   panel.show(place);
 
   searchInput.value = place.name;
   searchResults.replaceChildren();
+}
+
+// A capital city gets a star pin
+let selected = null;
+
+async function markCapital(place) {
+  selected = place;
+
+  const [lng, lat] = place.coordinates;
+  const nearby = await citiesInView(lng - 0.05, lat - 0.05, lng + 0.05, lat + 0.05);
+
+  if (selected !== place || !nearby.some(item => item.capital && item.place.name === place.name)) return;
+
+  pin.setPin({ lngLat: [lng, lat], title: place.name, showCard: false, size: 'capital' });
 }
 
 function displayResults(places) {
@@ -377,6 +396,7 @@ function detailLevel(zoom) {
 
 async function pinLocation(lng, lat, zoom = map.getZoom()) {
   // A pinpoint replaces any open search-result panel
+  selected = null;
   panel.hide();
   outline.clear();
   resetPadding();
@@ -432,7 +452,14 @@ async function pinLocation(lng, lat, zoom = map.getZoom()) {
 
 // Click anywhere on the globe to pin it and find the city/town there.
 // MapLibre doesn't fire "click" after a drag, so rotating the globe is safe.
+// Drag the balloon onto the map for the full country or city panel
+const explorer = createExplorer(map, {
+  onPick: place => selectPlace(place, { cityZoom: Math.max(8, map.getZoom()) })
+});
+
 map.on('click', event => {
+  if (explorer.handleClick(event.point)) return;
+
   const { lng, lat } = event.lngLat.wrap();
 
   searchResults.replaceChildren();
@@ -517,12 +544,16 @@ async function openSharedPlace() {
 map.once('load', openSharedPlace);
 window.addEventListener('hashchange', openSharedPlace);
 
+map.addControl(explorer, 'top-right');
+
 // The title takes everything back to how the site first opens
 document.querySelector('#home-button').addEventListener('click', () => {
   clearTimeout(debounceTimer);
   activeController?.abort();
   reverseController?.abort();
 
+  explorer.cancel();
+  selected = null;
   panel.hide();
   pin.clearPin();
   outline.clear();
@@ -550,6 +581,8 @@ document.querySelector('#home-button').addEventListener('click', () => {
 // Esc clears the pin
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
+    explorer.cancel();
+    selected = null;
     reverseController?.abort();
     panel.hide();
     pin.clearPin();

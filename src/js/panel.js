@@ -127,7 +127,7 @@ function localTime(timezone) {
 // The larger information panel shown after picking a search result.
 // onPins({ category, items }) shows the open tab's places on the map (null clears them);
 // onPinHighlight(index) lights up one place's pin while its bubble is hovered.
-export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
+export function createInfoPanel({ onClose, onPins, onPinHighlight, capital } = {}) {
     const panel = document.createElement('aside');
     panel.className = 'info-panel';
     panel.hidden = true;
@@ -291,6 +291,7 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
 
     function hide() {
         requestId++;
+        capital?.clear();
         panel.hidden = true;
         onPins?.(null);
     }
@@ -570,6 +571,7 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
 
         flag.hidden = true;
         setPhoto(null, '');
+        photo.classList.remove('is-tall-flag');
 
         description.hidden = true;
         description.classList.remove('is-clamped');
@@ -579,6 +581,9 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
         skeleton.hidden = false;
 
         startExplore(place);
+
+        capital?.clear();
+        if (isCountry) capital?.show(place).catch(() => { });
         markStar(isSaved(place));
 
         weather.hidden = isCountry;
@@ -617,7 +622,8 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
 
                 setDescription(info.extract);
 
-                setPhoto(info.thumbnail, place.name);
+                // Countries show their flag instead (set with the statistics below)
+                if (!isCountry) setPhoto(info.thumbnail, place.name);
 
                 if (info.url) {
                     link.href = info.url;
@@ -649,6 +655,10 @@ export function createInfoPanel({ onClose, onPins, onPinHighlight } = {}) {
                         flag.src = stats.flag;
                         flag.alt = `Flag of ${place.name}`;
                         flag.hidden = false;
+
+                        setPhoto(stats.flag.replace('/w80/', '/w640/'), `Flag of ${place.name}`);
+                        // Nepal's flag is taller than wide, so show it whole
+                        photo.classList.toggle('is-tall-flag', stats.flag.endsWith('/np.png'));
                     }
 
                     setFacts('Key facts', [

@@ -251,6 +251,23 @@ async function searchCountries(query, signal) {
         );
 }
 
+// The geocoding service doesn't list these as countries, so they are added here
+const EXTRA_COUNTRIES = [{
+    name: 'Palestine',
+    description: '',
+    coordinates: [35.23, 31.95],
+    bbox: [34.2, 31.2, 35.6, 32.6],
+    countryCode: 'PS',
+    type: 'Country',
+    kind: 'country'
+}];
+
+function extraCountries(query) {
+    const q = normalize(query.split(',')[0]);
+
+    return q.length < 3 ? [] : EXTRA_COUNTRIES.filter(place => normalize(place.name).startsWith(q));
+}
+
 // ---------- Combined search ----------
 
 const MAX_COUNTRIES = 2;
@@ -268,11 +285,57 @@ export async function searchPlaces(query, signal) {
         })
     ]);
 
-    const shownCountries = countries.slice(0, MAX_COUNTRIES);
+    const extras = extraCountries(query);
+    const others = countries.filter(found => !extras.some(extra => extra.countryCode === found.countryCode));
+    const shownCountries = [...extras, ...others].slice(0, MAX_COUNTRIES);
     const countryNames = new Set(shownCountries.map(c => normalize(c.name)));
 
     // "Singapore" the country replaces "Singapore" the city
     const uniqueCities = cities.filter(city => !countryNames.has(normalize(city.name)));
 
     return [...shownCountries, ...uniqueCities].slice(0, MAX_TOTAL);
+}
+// ---------- Cities inside the current view (for the balloon) ----------
+
+let capitalsPromise;
+
+// Cities in the box, capitals first, then by population: [{ place, capital }]
+export async function citiesInView(west, south, east, north) {
+    capitalsPromise ??= import('../data/countries.json').then(module => module.default);
+
+    const [cities, countries] = await Promise.all([loadCities(), capitalsPromise]);
+    const found = [];
+
+    for (const city of cities) {
+        const [lng, lat] = city.coordinates;
+
+        if (lat < south || lat > north || (((lng - west) % 360) + 360) % 360 > east - west) continue;
+
+        const capitalName = normalize(countries[city.countryCode]?.capital);
+        const { name, description, coordinates, population, countryCode } = city;
+
+        found.push({
+            capital: Boolean(capitalName) && (capitalName === city.nameKey || capitalName === city.asciiKey),
+            place: { name, description, coordinates, population, countryCode, type: 'City', kind: 'city' }
+        });
+    }
+
+    return found.sort((a, b) => b.capital - a.capital);
+}
+
+// The capital of a country as a city from the list, or null
+export async function findCapital(countryCode) {
+    capitalsPromise ??= import('../data/countries.json').then(module => module.default);
+
+    const [cities, countries] = await Promise.all([loadCities(), capitalsPromise]);
+    const wanted = normalize(countries[countryCode]?.capital);
+
+    const city = wanted && cities.find(item =>
+        item.countryCode === countryCode && (item.nameKey === wanted || item.asciiKey === wanted));
+
+    if (!city) return null;
+
+    const { name, description, coordinates, population } = city;
+
+    return { name, description, coordinates, population, countryCode, type: 'City', kind: 'city' };
 }

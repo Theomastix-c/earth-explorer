@@ -48,7 +48,7 @@ export function createPinController(map) {
     // Shows (or moves) the pin and updates the card
     function setPin({ lngLat, title: titleText, subtitle: subtitleText = '', loading = false, kind = 'city', note = '', showCard = true, size = 'normal' }) {
         const [lng, lat] = lngLat;
-        const pinClass = (kind === 'country' ? 'pin pin--country' : 'pin') + (size === 'tiny' ? ' pin--tiny' : '');
+        const pinClass = (kind === 'country' ? 'pin pin--country' : 'pin') + (size === 'tiny' ? ' pin--tiny' : '') + (size === 'capital' ? ' pin--capital' : '');
 
         if (!marker) {
             const element = document.createElement('div');
@@ -58,7 +58,9 @@ export function createPinController(map) {
                 .setLngLat([lng, lat])
                 .addTo(map);
         } else {
-            marker.getElement().className = pinClass;
+            const element = marker.getElement();
+            element.classList.remove('pin', 'pin--country', 'pin--tiny', 'pin--capital');
+            element.classList.add(...pinClass.split(' '));
             marker.setLngLat([lng, lat]);
         }
 

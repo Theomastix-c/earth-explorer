@@ -1,4 +1,4 @@
-import { feature } from 'topojson-client';
+import { feature, merge } from 'topojson-client';
 import { getCountryGeometryKey } from './info.js';
 
 // Marks a searched country on the map.
@@ -36,6 +36,45 @@ function loadSmallCountries() {
     smallPromise ??= import('../data/small-countries.json').then(module => module.default);
 
     return smallPromise;
+}
+
+// The map data draws northern Cyprus as its own shape: join it to the rest
+function countryShape(topology, geometry) {
+    if (geometry.properties?.name !== 'Cyprus') return feature(topology, geometry);
+
+    const parts = topology.objects.countries.geometries.filter(item =>
+        ['Cyprus', 'N. Cyprus'].includes(item.properties?.name));
+
+    return { type: 'Feature', properties: { name: 'Cyprus' }, geometry: merge(topology, parts) };
+}
+
+// Countries the lookup service gets wrong or misses: checked against their shapes
+const SHAPE_CHECKED = ['Palestine', 'Cyprus'];
+
+function insideRing([x, y], ring) {
+    let inside = false;
+
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+
+    return inside;
+}
+
+// Returns 'Palestine', 'Cyprus' or null
+export async function shapeCountryAt(lng, lat) {
+    const topology = await loadTopology();
+
+    return SHAPE_CHECKED.find(name => {
+        const geometry = topology.objects.countries.geometries.find(item => item.properties?.name === name);
+        const shape = countryShape(topology, geometry).geometry;
+        const polygons = shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates;
+
+        return polygons.some(([outer]) => insideRing([lng, lat], outer));
+    }) || null;
 }
 
 function normalizeName(text) {
@@ -279,12 +318,15 @@ export function createCountryOutline(map, { createMarker, onBounds } = {}) {
             map.addSource(SOURCE_ID, { type: 'geojson', data: current.feature });
 
             const before = firstSymbolLayerId();
+            // Amber disappears into desert imagery, so satellite views use cyan
+            const satellite = /satellite/i.test(JSON.stringify(map.getStyle().sources));
+            const color = satellite ? '#00e5ff' : COLOR;
 
             map.addLayer({
                 id: FILL_ID,
                 type: 'fill',
                 source: SOURCE_ID,
-                paint: { 'fill-color': COLOR, 'fill-opacity': opacity(FILL_OPACITY, current.fade) }
+                paint: { 'fill-color': color, 'fill-opacity': opacity(FILL_OPACITY, current.fade) }
             }, before);
 
             map.addLayer({
@@ -292,7 +334,7 @@ export function createCountryOutline(map, { createMarker, onBounds } = {}) {
                 type: 'line',
                 source: SOURCE_ID,
                 layout: { 'line-join': 'round' },
-                paint: { 'line-color': COLOR, 'line-width': 2.2, 'line-opacity': opacity(LINE_OPACITY, current.fade) }
+                paint: { 'line-color': color, 'line-width': 2.2, 'line-opacity': opacity(LINE_OPACITY, current.fade) }
             }, before);
         } catch (error) {
             // The style may still be loading: the style.load handler draws again
@@ -384,7 +426,7 @@ export function createCountryOutline(map, { createMarker, onBounds } = {}) {
                 (key?.numeric && geometries.find(item => Number(item.id) === key.numeric)) ||
                 geometries.find(item => wanted.includes(normalizeName(item.properties?.name)));
 
-            shape = geometry ? unwrapAntimeridian(feature(topology, geometry)) : null;
+            shape = geometry ? unwrapAntimeridian(countryShape(topology, geometry)) : null;
         }
 
         if (!shape) {

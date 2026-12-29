@@ -1,3 +1,5 @@
+import { shapeCountryAt } from './outline.js';
+
 const maptilerKey = import.meta.env.VITE_MAPTILER_KEY;
 
 // Best answer first. Districts and neighbourhoods are NOT in this list: they
@@ -40,6 +42,12 @@ async function request(lng, lat, types, signal) {
 export async function reverseLookup(lng, lat, signal, { level = 'city' } = {}) {
     if (!maptilerKey) {
         throw new Error('MapTiler API key is missing. Check your .env file.');
+    }
+
+    if (level === 'country') {
+        const name = await shapeCountryAt(lng, lat);
+
+        if (name) return { name, description: '', kind: 'country', type: 'country' };
     }
 
     const types = LEVEL_TYPES[level] || TYPE_PRIORITY;
