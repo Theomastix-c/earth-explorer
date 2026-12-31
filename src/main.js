@@ -72,16 +72,77 @@ const map = initGlobe();
 const pin = createPinController(map);
 
 // A searched country is marked by its outline instead of a pin
+// The selected country's edges, so the Overview tab can zoom back out to it
+let countryBounds = null;
+
 const outline = createCountryOutline(map, {
-  onBounds: ({ west, south, east, north }) => {
-    // Clear earlier padding first, otherwise it is added twice and the view drifts
-    map.setPadding(NO_PADDING);
-    map.fitBounds(
-      [[west, south], [east, north]],
-      { padding: panelPadding(60), maxZoom: 6, essential: true }
-    );
+  onBounds: bounds => {
+    countryBounds = bounds;
+    frameCountry(bounds);
   }
 });
+
+// Show the whole country beside the panel
+function frameCountry(bounds) {
+  // Clear earlier padding first, otherwise it is added twice and the view drifts
+  map.setPadding(NO_PADDING);
+
+  const { west, south, east, north } = bounds;
+  const padding = panelPadding(60);
+
+  // fitBounds tips the globe over the pole for very wide or far north/south
+  // countries (Russia, Canada), so their camera is worked out separately
+  if (east - west > 60 || north > 70 || south < -70) {
+    map.flyTo({ ...uprightCamera(bounds, padding), padding, essential: true });
+  } else {
+    map.fitBounds(
+      [[west, south], [east, north]],
+      { padding, maxZoom: 6, bearing: 0, pitch: 0, essential: true }
+    );
+  }
+}
+
+// Centre and zoom that show a big country on the globe with north up
+function uprightCamera({ west, south, east, north }, padding) {
+  const toRad = degrees => (degrees * Math.PI) / 180;
+
+  const lng = (west + east) / 2;
+  // Never look from too close to the pole
+  const lat = Math.max(-60, Math.min(60, (south + north) / 2));
+
+  // How far the country reaches from the middle of the globe (1 = globe radius)
+  let reachX = 0.05;
+  let reachY = 0.05;
+
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 8; j++) {
+      const phi = toRad(south + ((north - south) * i) / 8);
+      const delta = toRad(west + ((east - west) * j) / 8 - lng);
+      const centre = toRad(lat);
+
+      const x = Math.cos(phi) * Math.sin(delta);
+      const y = Math.cos(centre) * Math.sin(phi) - Math.sin(centre) * Math.cos(phi) * Math.cos(delta);
+
+      reachX = Math.max(reachX, Math.abs(x));
+      reachY = Math.max(reachY, Math.abs(y));
+    }
+  }
+
+  const { clientWidth, clientHeight } = map.getContainer();
+  const halfWidth = Math.max(100, clientWidth - padding.left - padding.right) / 2;
+  const halfHeight = Math.max(100, clientHeight - padding.top - padding.bottom) / 2;
+
+  // Globe radius in pixels that fits, then the MapLibre zoom that gives it
+  const radius = Math.min(halfWidth / reachX, halfHeight / reachY);
+  const zoom = Math.log2((radius * 2 * Math.PI * Math.cos(toRad(lat))) / 512);
+
+  return {
+    center: [((lng + 540) % 360) - 180, lat],
+    zoom: Math.max(1, Math.min(6, zoom)),
+    bearing: 0,
+    pitch: 0
+  };
+}
 
 // Search results open the big info panel; closing it also removes the pin
 // Pins for the places in the open tab (attractions, restaurants, hotels, destinations).
@@ -210,6 +271,7 @@ function selectPlace(place, { cityZoom } = {}) {
 
   // A new selection cancels any lookup still running from a map click
   reverseController?.abort();
+  countryBounds = null;
 
   // Countries move the camera once their shape has loaded (see onBounds)
   if (place.kind !== 'country') flyToPlace(place, cityZoom);
@@ -604,3 +666,10 @@ function closeOnOutside(event) {
 // `true` = runs before the map can swallow the event
 document.addEventListener('pointerdown', closeOnOutside, true);
 document.addEventListener('wheel', closeOnOutside, { capture: true, passive: true });
+
+// Going back to Overview zooms out to the whole country again
+document.addEventListener('click', event => {
+  if (!event.target.closest?.('.info-panel[data-kind="country"] .info-tab[data-tab="overview"]')) return;
+
+  if (countryBounds) frameCountry(countryBounds);
+});

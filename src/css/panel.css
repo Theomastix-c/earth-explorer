@@ -750,3 +750,8 @@ a.info-chip:focus-visible {
 .info-capital:hover {
     text-decoration: underline;
 }
+
+/* Hide the capital pin while the Destinations tab is open */
+body:has(.info-panel:not([hidden]) .info-tab[data-tab="destinations"].is-active) .capital-pin {
+    display: none;
+}
