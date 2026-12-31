@@ -590,3 +590,17 @@ document.addEventListener('keydown', event => {
     resetPadding();
   }
 });
+
+// Close the search / saved list on any click, drag or scroll outside the search bar
+function closeOnOutside(event) {
+  if (event.target.closest?.('.search-container')) return;
+
+  clearTimeout(debounceTimer);
+  activeController?.abort(); // stops late results from reopening the list
+  searchResults.replaceChildren();
+  searchInput.blur();
+}
+
+// `true` = runs before the map can swallow the event
+document.addEventListener('pointerdown', closeOnOutside, true);
+document.addEventListener('wheel', closeOnOutside, { capture: true, passive: true });
