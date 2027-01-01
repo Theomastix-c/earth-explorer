@@ -22,6 +22,7 @@ import { createExplorer } from './js/explorer.js';
 import { createCapitalPin } from './js/capital.js';
 import { SavedControl, savedPlaces } from './js/saved.js';
 import { placeFromHash } from './js/share.js';
+import { IssControl } from './js/iss.js';
 
 const app = document.querySelector('#app');
 
@@ -607,6 +608,9 @@ map.once('load', openSharedPlace);
 window.addEventListener('hashchange', openSharedPlace);
 
 map.addControl(explorer, 'top-right');
+
+// Live Space Station button
+map.addControl(new IssControl(), 'top-left');
 
 // The title takes everything back to how the site first opens
 document.querySelector('#home-button').addEventListener('click', () => {

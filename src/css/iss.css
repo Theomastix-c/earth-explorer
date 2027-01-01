@@ -1,0 +1,59 @@
+/* Space Station info and button (same glass look as the rest of the site) */
+.iss-tip {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, calc(-100% - 6px));
+    padding: 6px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    background: var(--glass-strong);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.iss-tip[hidden] {
+    display: none;
+}
+
+/* Size and hover come from the balloon's styles (balloon-ctrl in pin.css) */
+.maplibregl-ctrl-group.iss-ctrl button {
+    color: var(--text);
+    cursor: pointer;
+}
+
+.maplibregl-ctrl-group.iss-ctrl button svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* On: only the icon turns blue */
+.maplibregl-ctrl-group.iss-ctrl button.is-on {
+    color: var(--accent);
+}
+
+.maplibregl-ctrl-group.iss-ctrl button.is-loading svg {
+    animation: locate-spin 1s linear infinite;
+}
+
+/* Top left, just below the "Earth Explorer" title */
+.maplibregl-ctrl-top-left .maplibregl-ctrl.iss-ctrl {
+    margin: 68px 0 0 20px;
+}
+
+/* Move the info panel down so it doesn't cover the button */
+@media (min-width: 721px) {
+    .info-panel {
+        top: 124px;
+        max-height: calc(100vh - 152px);
+    }
+}
+
+/* Phones: the search bar sits under the title, so go below that */
+@media (max-width: 720px) {
+    .maplibregl-ctrl-top-left .maplibregl-ctrl.iss-ctrl {
+        margin: 108px 0 0 12px;
+    }
+}
