@@ -31,15 +31,15 @@ export function initGlobe() {
     const map = new Map({
         container: 'globe',
 
-        // Default map style
         style: mapStyles.base,
-
-        // Initial camera position
         center: [0, 20],
         zoom: 1.5,
+        attributionControl: true,
 
-        // Enable map attribution
-        attributionControl: true
+        maxTileCacheZoomLevels: 8,
+        fadeDuration: 100,
+        refreshExpiredTiles: false,
+        pixelRatio: Math.min(window.devicePixelRatio, 1.5)
     });
 
     // Enable globe projection
