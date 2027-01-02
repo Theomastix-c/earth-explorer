@@ -52,3 +52,29 @@
 .sky-tip[hidden] {
     display: none;
 }
+
+/* On/off button, to the right of the Space Station button */
+.maplibregl-ctrl-top-left .maplibregl-ctrl.sky-ctrl {
+    clear: none;
+    margin: 68px 0 0 8px;
+}
+
+.maplibregl-ctrl-group.sky-ctrl button {
+    color: var(--text);
+    cursor: pointer;
+}
+
+.maplibregl-ctrl-group.sky-ctrl button svg {
+    width: 22px;
+    height: 22px;
+}
+
+.maplibregl-ctrl-group.sky-ctrl button.is-on {
+    color: var(--accent);
+}
+
+@media (max-width: 720px) {
+    .maplibregl-ctrl-top-left .maplibregl-ctrl.sky-ctrl {
+        margin: 108px 0 0 8px;
+    }
+}

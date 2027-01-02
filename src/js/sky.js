@@ -8,6 +8,13 @@ import './../css/sky.css';
 
 const MOON_R = 21; // radius of the Moon's disc in the drawing
 
+const ICON = `
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="5.5"></circle>
+    <path d="M6.9 10C4 11.8 2.2 13.8 2.8 15c.9 1.700 5.600.800 10.500-1.900S21.800 7.300 20.900 5.600c-.6-1.100-3-1.100-6.200-.100"></path>
+</svg>`;
+
 const rad = degrees => (degrees * Math.PI) / 180;
 
 // The place on Earth that has the Sun or Moon straight overhead
@@ -169,7 +176,7 @@ export function createSky(map) {
         const x = event.clientX - box.left;
         const y = event.clientY - box.top;
 
-        const body = event.target === map.getCanvas() &&
+        const body = visible && event.target === map.getCanvas() &&
             Math.hypot(x - globe.x, y - globe.y) > globe.radius &&
             shown.find(item => Math.hypot(x - item.x, y - item.y) <= item.radius);
 
@@ -180,6 +187,46 @@ export function createSky(map) {
         tip.style.left = `${body.x}px`;
         tip.style.top = `${body.y - body.radius}px`;
     }
+
+    // On/off button, beside the Space Station button. The choice is remembered.
+    let visible = true;
+
+    try {
+        visible = localStorage.getItem('sky-visible') !== 'off';
+    } catch {
+        // storage blocked: start switched on
+    }
+
+    const control = document.createElement('div');
+    control.className = 'maplibregl-ctrl maplibregl-ctrl-group balloon-ctrl sky-ctrl';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = ICON;
+    control.appendChild(button);
+
+    function apply() {
+        sky.hidden = !visible;
+        tip.hidden = true;
+        button.classList.toggle('is-on', visible);
+        button.title = 'Space view';
+        button.setAttribute('aria-label', 'Space view');
+        button.setAttribute('aria-pressed', String(visible));
+    }
+
+    button.addEventListener('click', () => {
+        visible = !visible;
+        apply();
+
+        try {
+            localStorage.setItem('sky-visible', visible ? 'on' : 'off');
+        } catch {
+            // not remembered, but still works
+        }
+    });
+
+    map.addControl({ onAdd: () => control, onRemove: () => control.remove() }, 'top-left');
+    apply();
 
     container.addEventListener('pointermove', hover);
     map.on('move', draw);
