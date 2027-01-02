@@ -280,7 +280,7 @@ function createStationLayer(getState, getSatrec, onDraw) {
             const centre = new THREE.Vector3().applyMatrix4(camera.projectionMatrix);
             const canvas = map.getCanvas();
             const globeRadiusPx = (512 * 2 ** map.getZoom()) /
-                (2 * Math.PI * Math.cos(THREE.MathUtils.degToRad(map.getCenter().lat)));
+                (2 * Math.PI * Math.cos(THREE.MathUtils.degToRad(Math.min(Math.abs(map.getCenter().lat), 85.051129))));
             const middle = map.getCenter();
             const angle = toGlobe(lng, lat, 0).angleTo(toGlobe(middle.lng, middle.lat, 0));
 
@@ -340,7 +340,17 @@ export class IssControl {
         map.getContainer().addEventListener('click', this.onClick, true);
 
         // Changing the map style removes added layers, so put it back
-        map.on('style.load', () => this.on && this.addLayer());
+        // A style switch can remove our layer, or keep it but stack the new map on top
+        map.on('styledata', () => {
+            if (!this.on) return;
+
+            try {
+                if (!map.getLayer(LAYER_ID)) this.addLayer();
+                else if (map.getLayersOrder().at(-1) !== LAYER_ID) map.moveLayer(LAYER_ID);
+            } catch {
+                // style still loading: the next styledata event tries again
+            }
+        });
 
         this.container = document.createElement('div');
         this.container.className = 'maplibregl-ctrl maplibregl-ctrl-group balloon-ctrl iss-ctrl';

@@ -23,6 +23,7 @@ import { createCapitalPin } from './js/capital.js';
 import { SavedControl, savedPlaces } from './js/saved.js';
 import { placeFromHash } from './js/share.js';
 import { IssControl } from './js/iss.js';
+import { createSky } from './js/sky.js';
 
 const app = document.querySelector('#app');
 
@@ -611,6 +612,23 @@ map.addControl(explorer, 'top-right');
 
 // Live Space Station button
 map.addControl(new IssControl(), 'top-left');
+
+// Sun and Moon behind the globe
+createSky(map);
+
+// Smallest zoom: the globe's radius stays at least about a quarter of the screen
+function limitZoomOut() {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const seen = 0.242 * Math.min(clientWidth, clientHeight); // radius on screen
+  const camera = 1.5 * clientHeight;
+  const radius = (seen * seen + seen * Math.hypot(seen, camera)) / camera;
+
+  // MapLibre keeps this limit the same size at every latitude
+  map.setMinZoom(Math.log2((radius * 2 * Math.PI) / 512));
+}
+
+limitZoomOut();
+map.on('resize', limitZoomOut);
 
 // The title takes everything back to how the site first opens
 document.querySelector('#home-button').addEventListener('click', () => {

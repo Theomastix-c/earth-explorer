@@ -12,6 +12,7 @@
     "vite": "^8.4.3"
   },
   "dependencies": {
+    "astronomy-engine": "^2.1.19",
     "maplibre-gl": "^6.22.0",
     "satellite.js": "^6.0.2",
     "three": "^0.188.0",
