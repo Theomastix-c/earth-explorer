@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { twoline2satrec, propagate, gstime, eciToGeodetic, degreesLong, degreesLat } from 'satellite.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './../css/iss.css';
+import { openSpacePanel, closeSpacePanel, coordinates } from './spacepanel.js';
 
 const API = 'https://api.wheretheiss.at/v1/satellites/25544';
 const TLE_KEY = 'iss-tle';
@@ -327,17 +328,22 @@ export class IssControl {
             this.pointer = null;
             this.placeTip();
         };
+        let down = [0, 0];
+        this.onDown = event => (down = [event.clientX, event.clientY]);
         this.onClick = event => {
             this.onMove(event);
-            if (!this.isOver()) return;
+            // A drag that ends on the station is not a click
+            if (!this.isOver() || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
 
             event.stopPropagation(); // don't drop a map pin as well
             this.flyToStation();
+            this.openPanel();
         };
 
         map.getContainer().addEventListener('pointermove', this.onMove);
         map.getContainer().addEventListener('pointerleave', this.onLeave);
         map.getContainer().addEventListener('click', this.onClick, true);
+        map.getContainer().addEventListener('pointerdown', this.onDown, true);
 
         // Changing the map style removes added layers, so put it back
         // A style switch can remove our layer, or keep it but stack the new map on top
@@ -394,6 +400,29 @@ export class IssControl {
             `ISS · ${number.format(now.altitude / 1000)} km up · ${number.format(now.speed)} km/h`;
         this.tip.style.left = `${this.screen.x}px`;
         this.tip.style.top = `${this.screen.y - this.screen.radius}px`;
+    }
+
+    openPanel() {
+        openSpacePanel({
+            id: 'iss',
+            badge: 'Space station',
+            title: 'International Space Station',
+            wiki: 'International Space Station',
+            facts: () => {
+                const now = this.current();
+
+                return [
+                    ['Height', now ? `${number.format(now.altitude / 1000)} km` : '…'],
+                    ['Speed', now ? `${number.format(now.speed)} km/h` : '…'],
+                    ['Now over', now ? coordinates(now.lng, now.lat) : '…'],
+                    ['One orbit', 'About 93 minutes'],
+                    ['Width', 'About 109 m'],
+                    ['Mass', 'About 420 tonnes'],
+                    ['First launch', 'November 1998'],
+                    ['Crewed since', 'November 2000']
+                ];
+            }
+        });
     }
 
     flyToStation() {
@@ -487,6 +516,7 @@ export class IssControl {
 
     stop() {
         this.on = false;
+        closeSpacePanel('iss');
         clearTimeout(this.timer);
         this.screen = null;
         this.tip.hidden = true;

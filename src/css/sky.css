@@ -78,3 +78,121 @@
         margin: 108px 0 0 8px;
     }
 }
+
+/* Photo at the top of the space panel */
+.info-panel .space-photo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+
+.info-panel .space-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.info-panel .space-photo[data-id="sun"] img {
+    object-fit: contain;
+}
+
+.space-photo svg {
+    height: 92%;
+}
+
+.space-moon-shadow {
+    filter: brightness(0.16);
+}
+
+.space-credit {
+    margin-top: 10px;
+    color: var(--text-dim);
+    font-size: 11px;
+}
+
+@media (min-width: 721px) {
+    .info-panel .space-photo {
+        height: clamp(130px, 28vh, 220px);
+    }
+}
+
+/* Line from the selected Sun or Moon to the spot where it is overhead */
+.sky-line {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.sky-line line {
+    stroke: var(--accent);
+    stroke-width: 1.2;
+}
+
+.sky-pin {
+    width: 14px;
+    height: 14px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #ff9f1c;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+.sky-pin--moon {
+    background: #7c3aed;
+}
+
+.sky-pin span {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Moon phases tab */
+.moon-phases {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    list-style: none;
+}
+
+.moon-phases li {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 14px;
+    align-items: center;
+    padding: 10px 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* Today: flat light grey, only slightly pressed in */
+.moon-phases li.is-today {
+    background: rgba(255, 255, 255, 0.189);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.moon-phases svg {
+    grid-row: span 2;
+}
+
+.moon-phases strong {
+    font-size: 14px;
+}
+
+.moon-phases span {
+    color: var(--text-dim);
+    font-size: 12px;
+}

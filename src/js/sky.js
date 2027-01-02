@@ -2,9 +2,154 @@
 // Their distances and sizes are not to scale. The Moon shows its current phase.
 import {
     Body, GeoVector, Rotation_EQJ_EQD, RotateVector, EquatorFromVector,
-    SiderealTime, MoonPhase, MakeTime
+    SiderealTime, MoonPhase, MakeTime, SearchMoonPhase
 } from 'astronomy-engine';
+import { Marker } from 'maplibre-gl';
+import { openSpacePanel, closeSpacePanel, coordinates } from './spacepanel.js';
 import './../css/sky.css';
+
+const AU_KM = 149597870.7;
+const number = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
+
+// How far away it is from the Earth right now
+function distanceKm(body) {
+    const { x, y, z } = GeoVector(body, new Date(), true);
+
+    return Math.hypot(x, y, z) * AU_KM;
+}
+
+function openSun(onClose) {
+    openSpacePanel({
+        onClose,
+        id: 'sun',
+        badge: 'Star',
+        title: 'Sun',
+        wiki: 'Sun',
+        facts: () => {
+            const distance = distanceKm(Body.Sun);
+            const place = overhead(Body.Sun, new Date());
+            const light = Math.round(distance / 299792.458);
+
+            return [
+                ['Distance now', `${(distance / 1e6).toFixed(1)} million km`],
+                ['Light takes', `${Math.floor(light / 60)} min ${light % 60} s`],
+                ['Overhead at', coordinates(place.lng, place.lat)],
+                ['Diameter', '1.39 million km'],
+                ['Compared with Earth', 'About 109 times wider'],
+                ['Surface temperature', 'About 5,500 °C'],
+                ['Mass', '1.99 × 10³⁰ kg (333,000 Earths)'],
+                ['Surface gravity', '274 m/s² (28 × Earth)']
+            ];
+        }
+    });
+}
+
+// A real photo of the full Moon, with the part in shadow darkened
+// (as seen from the northern half of the Earth)
+function moonPhoto(angle) {
+    const photo = 'https://commons.wikimedia.org/wiki/Special:FilePath/FullMoon2010.jpg?width=600';
+    const image = `href="${photo}" x="-21" y="-21" width="42" height="42" preserveAspectRatio="xMidYMid slice"`;
+    const template = document.createElement('template');
+
+    template.innerHTML = `
+        <svg viewBox="-23 -23 46 46" role="img" aria-label="${phaseName(angle)}">
+            <defs>
+                <clipPath id="moon-disc"><circle r="20.6"></circle></clipPath>
+                <clipPath id="moon-lit">
+                    <path d="${litPath(angle)}" ${angle > 180 ? 'transform="scale(-1,1)"' : ''}></path>
+                </clipPath>
+            </defs>
+            <g clip-path="url(#moon-disc)">
+                <image ${image} class="space-moon-shadow"></image>
+                <g clip-path="url(#moon-lit)"><image ${image}></image></g>
+            </g>
+        </svg>`;
+
+    return template.content.firstElementChild;
+}
+
+// Today's phase followed by the next seven, each with the date it happens
+function upcomingPhases(now = new Date()) {
+    const angle = MoonPhase(now);
+    const current = Math.round(angle / 45) % 8;
+    const list = [{ angle, date: now, today: true }];
+
+    for (let step = 1; step <= 7; step++) {
+        const target = ((current + step) % 8) * 45;
+        const found = SearchMoonPhase(target, now, 40);
+
+        if (found) list.push({ angle: target, date: found.date });
+    }
+
+    return list;
+}
+
+function phaseList() {
+    const list = document.createElement('ul');
+    list.className = 'moon-phases';
+
+    for (const { angle, date, today } of upcomingPhases()) {
+        const item = document.createElement('li');
+        if (today) item.className = 'is-today';
+
+        item.innerHTML = `
+            <svg viewBox="-23 -23 46 46" width="34" height="34" aria-hidden="true">
+                <circle class="sky-moon-dark" r="${MOON_R}"></circle>
+                <path class="sky-moon-lit" d="${litPath(angle)}" ${angle > 180 ? 'transform="scale(-1,1)"' : ''}></path>
+            </svg>`;
+
+        const name = document.createElement('strong');
+        name.textContent = phaseName(angle);
+
+        const when = document.createElement('span');
+        const day = date.toLocaleDateString('en-GB', {
+            weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        });
+        when.textContent = today ? `Today, ${day}` : day;
+
+        item.append(name, when);
+        list.appendChild(item);
+    }
+
+    return list;
+}
+
+function openMoon(onClose) {
+    // Worked out once, as it doesn't change while the panel is open
+    const full = SearchMoonPhase(180, new Date(), 40);
+    const nextFull = full
+        ? full.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        : '—';
+
+    openSpacePanel({
+        onClose,
+        id: 'moon',
+        extra: { label: 'Moon phases', build: phaseList },
+        badge: 'Moon',
+        title: 'Moon',
+        wiki: 'Moon',
+        picture: moonPhoto(MoonPhase(new Date())),
+        credit: 'Moon photo: Gregory H. Revera, CC BY-SA 3.0, shaded to today’s phase. Text from Wikipedia',
+        facts: () => {
+            const now = new Date();
+            const angle = MoonPhase(now);
+            const place = overhead(Body.Moon, now);
+
+            return [
+                ['Phase', phaseName(angle)],
+                ['Lit', `${Math.round(((1 - Math.cos(rad(angle))) / 2) * 100)}%`],
+                ['Distance now', `${number.format(distanceKm(Body.Moon))} km`],
+                ['Next full moon', nextFull],
+                ['Overhead at', coordinates(place.lng, place.lat)],
+                ['Diameter', '3,474 km'],
+                ['Compared with Earth', 'About 0.27 times as wide'],
+                ['One orbit', 'About 27.3 days'],
+                ['Mass', '7.35 × 10²² kg (1/81 of Earth)'],
+                ['Surface gravity', '1.62 m/s² (about 1/6 of Earth)']
+            ];
+        }
+    });
+}
 
 const MOON_R = 21; // radius of the Moon's disc in the drawing
 
@@ -96,6 +241,86 @@ export function createSky(map) {
     let shown = [];
     let globe = { x: 0, y: 0, radius: 0 };
 
+    // Shown while a panel is open: a pin where the body is overhead, and a line to it
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    line.setAttribute('class', 'sky-line');
+    line.innerHTML = '<line></line>';
+    line.style.display = 'none';
+    container.appendChild(line);
+
+    let selected = null; // 'sun' or 'moon'
+    let pin = null;
+    let padded = false;
+
+    function select(id) {
+        const place = id === 'sun' ? sun : moon;
+        const open = id === 'sun' ? openSun : openMoon;
+
+        // The panel first, as it tidies up the previous selection
+        open(() => deselect());
+        selected = id;
+
+        const element = document.createElement('div');
+        element.className = `sky-pin sky-pin--${id}`;
+        element.innerHTML = `<span>${id === 'sun' ? 'Sun' : 'Moon'} overhead</span>`;
+        pin = new Marker({ element }).setLngLat([place.lng, place.lat]).addTo(map);
+
+        // Look from 70° west of the spot, so the pin and the body are both in view
+        const a = rad(place.lat);
+        const away = rad(70);
+        const lat = Math.asin(Math.sin(a) * Math.cos(away));
+        const turn = Math.atan2(-Math.sin(away) * Math.cos(a), Math.cos(away) - Math.sin(a) * Math.sin(lat));
+        const latitude = (lat * 180) / Math.PI;
+
+        // On phones the panel covers the bottom of the screen
+        padded = window.innerWidth <= 720;
+
+        map.flyTo({
+            center: [place.lng + (turn * 180) / Math.PI, latitude],
+            zoom: Math.max(map.getMinZoom(), 1.4) + Math.log2(Math.cos(lat)),
+            bearing: 0,
+            pitch: 0,
+            padding: { top: 0, left: 0, right: 0, bottom: padded ? window.innerHeight * 0.4 : 0 },
+            essential: true
+        });
+
+        draw();
+    }
+
+    function deselect() {
+        selected = null;
+        pin?.remove();
+        pin = null;
+        line.style.display = 'none';
+
+        if (padded) map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: 300 });
+        padded = false;
+
+        draw();
+    }
+
+    function drawLine(bodyAt) {
+        const place = selected === 'sun' ? sun : moon;
+
+        pin.setLngLat([place.lng, place.lat]);
+
+        // No line when the spot is round the back of the globe
+        if (toView(place, map).z <= 0.05) {
+            line.style.display = 'none';
+            return;
+        }
+
+        const ground = map.project([place.lng, place.lat]);
+        const segment = line.firstElementChild;
+
+        segment.setAttribute('x1', ground.x);
+        segment.setAttribute('y1', ground.y);
+        segment.setAttribute('x2', bodyAt.x);
+        segment.setAttribute('y2', bodyAt.y);
+        line.style.display = '';
+        line.style.opacity = bodyAt.opacity; // fades together with the Sun or Moon
+    }
+
     function calculate() {
         const now = new Date();
 
@@ -121,7 +346,7 @@ export function createSky(map) {
         return {
             x: globe.x + (x / length) * reach,
             y: globe.y - (y / length) * reach,
-            opacity: Math.max(0, Math.min(1, (120 - fromBehind) / 25))
+            opacity: Math.max(0, Math.min(1, (140 - fromBehind) / 25))
         };
     }
 
@@ -151,6 +376,8 @@ export function createSky(map) {
         moonElement.setAttribute('width', moonSize);
         moonElement.setAttribute('height', moonSize);
         sunElement.style.width = sunElement.style.height = `${sunSize}px`;
+        if (selected) drawLine(selected === 'sun' ? sunAt : moonAt);
+
         moonElement.style.opacity = moonAt.opacity;
         sunElement.style.opacity = sunAt.opacity;
 
@@ -164,29 +391,48 @@ export function createSky(map) {
         const percent = Math.round(((1 - Math.cos(rad(phase))) / 2) * 100);
 
         shown = [
-            { ...moonAt, radius: moonSize / 2 + 4, text: `Moon · ${phaseName(phase)} · ${percent}% lit` },
-            { ...sunAt, radius: sunSize / 2 + 4, text: 'Sun' }
+            { ...moonAt, radius: moonSize / 2 + 4, open: () => select('moon'), text: `Moon · ${phaseName(phase)} · ${percent}% lit` },
+            { ...sunAt, radius: sunSize / 2 + 4, open: () => select('sun'), text: 'Sun' }
         ].filter(item => item.opacity > 0.2);
         tip.hidden = true;
     }
 
-    // The map canvas is on top, so hovering is worked out from the pointer position
-    function hover(event) {
+    // The map canvas is on top, so hovering and clicking are worked out from the pointer
+    function bodyAt(event) {
         const box = container.getBoundingClientRect();
         const x = event.clientX - box.left;
         const y = event.clientY - box.top;
 
-        const body = visible && event.target === map.getCanvas() &&
-            Math.hypot(x - globe.x, y - globe.y) > globe.radius &&
-            shown.find(item => Math.hypot(x - item.x, y - item.y) <= item.radius);
+        if (!visible || event.target !== map.getCanvas()) return null;
+        if (Math.hypot(x - globe.x, y - globe.y) <= globe.radius) return null;
+
+        return shown.find(item => Math.hypot(x - item.x, y - item.y) <= item.radius);
+    }
+
+    function hover(event) {
+        const body = bodyAt(event);
 
         tip.hidden = !body;
         if (!body) return;
 
+        map.getCanvas().style.cursor = 'pointer';
         tip.textContent = body.text;
         tip.style.left = `${body.x}px`;
         tip.style.top = `${body.y - body.radius}px`;
     }
+
+    let down = [0, 0];
+    container.addEventListener('pointerdown', event => (down = [event.clientX, event.clientY]), true);
+
+    container.addEventListener('click', event => {
+        const body = bodyAt(event);
+
+        // A drag that ends on it is not a click
+        if (!body || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
+
+        event.stopPropagation(); // don't drop a map pin as well
+        body.open();
+    }, true);
 
     // On/off button, beside the Space Station button. The choice is remembered.
     let visible = true;
@@ -207,6 +453,7 @@ export function createSky(map) {
 
     function apply() {
         sky.hidden = !visible;
+        if (!visible) closeSpacePanel('sun', 'moon');
         tip.hidden = true;
         button.classList.toggle('is-on', visible);
         button.title = 'Space view';
